@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Your files</h1>
+<p class="muted">Using {{ used|human_size }} of {{ current_user.storage_quota_bytes|human_size }}</p>
+<form class="toolbar" method="get"><input name="q" value="{{ query }}" placeholder="Search files"><input type="hidden" name="folder" value="{{ current_folder or '' }}"><button>Search</button></form>
+<form class="toolbar" method="post" action="{{ url_for('files.create_folder') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="parent_id" value="{{ current_folder or '' }}"><input name="name" placeholder="New folder"><button>Create folder</button></form>
+<a class="button" href="{{ url_for('files.upload', folder=current_folder) }}">Upload file</a> <a class="button" href="{{ url_for('files.recycle_bin') }}">Recycle Bin</a>
+<div class="grid">{% for folder in folders %}<article class="card"><h3>📁 {{folder.name}}</h3><a href="{{ url_for('files.dashboard', folder=folder.id) }}">Open</a></article>{% endfor %}{% for f in files %}<article class="card"><h3>{{f.original_name}}</h3><p>{{f.size_bytes|human_size}} · v{{f.version}} · {{f.uploaded_at.strftime('%Y-%m-%d')}}</p><a href="{{ url_for('files.preview', file_id=f.id) }}">Preview</a> · <a href="{{ url_for('files.download', file_id=f.id) }}">Download</a> · <a href="{{ url_for('files.versions', file_id=f.id) }}">Versions</a><form method="post" action="{{ url_for('files.request_delete', file_id=f.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="reason" placeholder="Delete reason"><button>Request delete</button></form></article>{% else %}{% if not folders %}<p>No files yet.</p>{% endif %}{% endfor %}</div>
+{% endblock %}
