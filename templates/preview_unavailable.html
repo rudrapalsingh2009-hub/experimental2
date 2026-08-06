@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>{{file.original_name}}</h1><p>Preview is unavailable for this file type.</p><a href="{{ url_for('files.download', file_id=file.id) }}">Download</a></section>{% endblock %}
