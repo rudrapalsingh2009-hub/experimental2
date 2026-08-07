@@ -4,9 +4,12 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 def _bool(name: str, default: bool = False) -> bool:
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
+       
+        main
 class Config:
     SECRET_KEY = os.environ.get("RT_CLOUD_SECRET_KEY", "change-me-before-production")
     SQLALCHEMY_DATABASE_URI = os.environ.get("RT_CLOUD_DATABASE_URI", f"sqlite:///{BASE_DIR / 'rtcloud.db'}")
@@ -15,6 +18,7 @@ class Config:
     LOG_DIR = BASE_DIR / "logs"
     BACKUP_DIR = BASE_DIR / "backups"
     MAX_CONTENT_LENGTH = int(os.environ.get("RT_CLOUD_MAX_UPLOAD_MB", "2048")) * 1024 * 1024
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
     ALLOWED_EXTENSIONS = {"txt","pdf","png","jpg","jpeg","gif","webp","mp4","mov","zip","7z","doc","docx","xls","xlsx","ppt","pptx","csv","json","md","log"}
 
     ENVIRONMENT = os.environ.get("RT_CLOUD_ENV", "development").lower()
@@ -43,3 +47,9 @@ class Config:
     HSTS_PRELOAD = _bool("RT_CLOUD_HSTS_PRELOAD", False)
     SECURITY_HEADERS_ENABLED = _bool("RT_CLOUD_SECURITY_HEADERS_ENABLED", True)
     CONTENT_SECURITY_POLICY = os.environ.get("RT_CLOUD_CONTENT_SECURITY_POLICY", "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; object-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+       
+    ALLOWED_EXTENSIONS = {"txt","pdf","png","jpg","jpeg","gif","webp","mp4","mov","zip","7z","doc","docx","xls","xlsx","ppt","pptx","csv","json"}
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_HTTPONLY = True
+        main

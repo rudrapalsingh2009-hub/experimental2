@@ -4,7 +4,11 @@ from flask_login import login_required
 from openpyxl import Workbook
 from flask import send_file, current_app
 from pathlib import Path
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 from models import db, User, StoredFile, DeleteRequest, LogEntry, SignupRequest
+       
+from models import db, User, StoredFile, DeleteRequest, LogEntry
+        main
 from services.backup import create_backup
 from services.statistics import storage_stats
 from services.storage import purge_file, soft_delete_file
@@ -19,17 +23,26 @@ admin_bp = Blueprint("admin", __name__)
 def index():
     status = request.args.get("status", "pending")
     requests_query = DeleteRequest.query if status == "all" else DeleteRequest.query.filter_by(status=status)
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
     return render_template("admin.html", users=User.query.order_by(User.created_at.desc()).all(), signup_requests=SignupRequest.query.order_by(SignupRequest.created_at.desc()).all(), requests=requests_query.order_by(DeleteRequest.created_at.desc()).all(), request_status=status, logs=LogEntry.query.order_by(LogEntry.created_at.desc()).limit(50).all(), stats=storage_stats(current_app.config["UPLOAD_FOLDER"]))
+       
+    return render_template("admin.html", users=User.query.all(), requests=requests_query.order_by(DeleteRequest.created_at.desc()).all(), request_status=status, logs=LogEntry.query.order_by(LogEntry.created_at.desc()).limit(50).all(), stats=storage_stats(current_app.config["UPLOAD_FOLDER"]))
+        main
 
 @admin_bp.route("/users", methods=["POST"])
 @login_required
 @admin_required
 def create_user():
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
     username = request.form["username"].strip()
     if User.query.filter_by(username=username).first():
         flash("Username already exists. Choose a different username.", "error"); return redirect(url_for("admin.index"))
     quota_gb = int(request.form.get("quota_gb") or 10)
     user = User(username=username, role=request.form.get("role", "client"), enabled=True, storage_quota_bytes=quota_gb * 1024 * 1024 * 1024); user.set_password(request.form["password"])
+       
+    quota_gb = int(request.form.get("quota_gb") or 10)
+    user = User(username=request.form["username"].strip(), role=request.form.get("role", "client"), enabled=True, storage_quota_bytes=quota_gb * 1024 * 1024 * 1024); user.set_password(request.form["password"])
+        main
     db.session.add(user); db.session.commit(); log_event("admin_user_create", f"Created user {user.username}")
     flash("User created.", "success"); return redirect(url_for("admin.index"))
 
@@ -79,6 +92,7 @@ def purge_deleted_file(file_id):
         flash("File is not in the recycle bin.", "error"); return redirect(url_for("admin.index"))
     name = file.original_name; purge_file(file); db.session.commit(); log_event("purge", f"Permanently purged {name}")
     return redirect(url_for("admin.index"))
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 
 @admin_bp.route("/signup-requests/<int:request_id>/<decision>", methods=["POST"])
 @login_required
@@ -99,3 +113,5 @@ def resolve_signup_request(request_id, decision):
     signup.status = "approved"
     db.session.add(user); db.session.commit(); log_event("signup_approved", f"Approved signup request for {signup.username}", user.id)
     flash("Sign-in request approved and user created.", "success"); return redirect(url_for("admin.index"))
+       
+        main

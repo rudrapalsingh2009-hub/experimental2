@@ -1,91 +1,35 @@
 from __future__ import annotations
-from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func
 from extensions import csrf
 from models import db, StoredFile, DeleteRequest, Folder, FileVersion
-from services.storage import assert_quota_available, upload_path, user_storage_used
+from services.storage import assert_quota_available, purge_file, soft_delete_file, upload_path, user_storage_used
 from utils.logger import log_event
 from utils.validators import allowed_file, sanitize_filename
 
 files_bp = Blueprint("files", __name__)
 PREVIEW_TYPES = {".txt", ".csv", ".json", ".md", ".log"}
-SORT_OPTIONS = {
-    "newest": StoredFile.uploaded_at.desc(),
-    "oldest": StoredFile.uploaded_at.asc(),
-    "name": StoredFile.original_name.asc(),
-    "largest": StoredFile.size_bytes.desc(),
-    "smallest": StoredFile.size_bytes.asc(),
-}
 
 @files_bp.route("/dashboard")
 @login_required
 def dashboard():
     folder_id = request.args.get("folder", type=int)
     query = request.args.get("q", "").strip()
-    extension = request.args.get("type", "").strip().lower().lstrip(".")
-    sort = request.args.get("sort", "newest")
-    base_query = StoredFile.query.filter_by(owner_id=current_user.id, folder_id=folder_id, deleted_at=None)
+    file_query = StoredFile.query.filter_by(owner_id=current_user.id, folder_id=folder_id, deleted_at=None)
     if query:
-        base_query = base_query.filter(StoredFile.original_name.ilike(f"%{query}%"))
-    if extension:
-        base_query = base_query.filter(StoredFile.original_name.ilike(f"%.{extension}"))
-    files = base_query.order_by(SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])).all()
+        file_query = file_query.filter(StoredFile.original_name.ilike(f"%{query}%"))
+    files = file_query.order_by(StoredFile.uploaded_at.desc()).all()
     folders = Folder.query.filter_by(owner_id=current_user.id, parent_id=folder_id).order_by(Folder.name).all()
     used = user_storage_used(current_user.id)
-    quota_percent = min(100, round((used / current_user.storage_quota_bytes) * 100, 1)) if current_user.storage_quota_bytes else 0
-    active_files = StoredFile.query.filter_by(owner_id=current_user.id, deleted_at=None)
-    file_count = active_files.count()
-    folder_count = Folder.query.filter_by(owner_id=current_user.id).count()
-    starred_files = active_files.filter_by(starred=True).order_by(StoredFile.uploaded_at.desc()).limit(6).all()
-    recent_files = active_files.order_by(StoredFile.uploaded_at.desc()).limit(6).all()
-    largest_files = active_files.order_by(StoredFile.size_bytes.desc()).limit(5).all()
-    recycle_count = StoredFile.query.filter_by(owner_id=current_user.id).filter(StoredFile.deleted_at.is_not(None)).count()
-    pending_requests = DeleteRequest.query.filter_by(requester_id=current_user.id, status="pending").count()
-    pending_file_ids = {row[0] for row in db.session.query(DeleteRequest.file_id).filter_by(requester_id=current_user.id, status="pending").all()}
-    extension_rows = db.session.query(StoredFile.original_name).filter_by(owner_id=current_user.id, deleted_at=None).all()
-    file_types = sorted({Path(row[0]).suffix.lower().lstrip(".") for row in extension_rows if Path(row[0]).suffix})
-    breadcrumbs = folder_breadcrumbs(folder_id)
-    return render_template(
-        "dashboard.html",
-        files=files,
-        folders=folders,
-        current_folder=folder_id,
-        query=query,
-        selected_type=extension,
-        sort=sort,
-        sort_options=SORT_OPTIONS.keys(),
-        used=used,
-        quota_percent=quota_percent,
-        file_count=file_count,
-        folder_count=folder_count,
-        recycle_count=recycle_count,
-        pending_requests=pending_requests,
-        pending_file_ids=pending_file_ids,
-        starred_files=starred_files,
-        recent_files=recent_files,
-        largest_files=largest_files,
-        file_types=file_types,
-        breadcrumbs=breadcrumbs,
-    )
-
-def folder_breadcrumbs(folder_id: int | None) -> list[Folder]:
-    folders: list[Folder] = []
-    current = db.session.get(Folder, folder_id) if folder_id else None
-    while current:
-        if current.owner_id != current_user.id: abort(403)
-        folders.append(current); current = current.parent
-    return list(reversed(folders))
+    return render_template("dashboard.html", files=files, folders=folders, current_folder=folder_id, query=query, used=used)
 
 @files_bp.route("/folders", methods=["POST"])
 @login_required
 def create_folder():
     name = sanitize_filename(request.form.get("name", ""))
     parent_id = request.form.get("parent_id", type=int)
-    if parent_id and not Folder.query.filter_by(id=parent_id, owner_id=current_user.id).first(): abort(403)
     if not Folder.query.filter_by(owner_id=current_user.id, parent_id=parent_id, name=name).first():
         db.session.add(Folder(owner_id=current_user.id, parent_id=parent_id, name=name)); db.session.commit(); log_event("folder_create", f"Created folder {name}")
     return redirect(url_for("files.dashboard", folder=parent_id) if parent_id else url_for("files.dashboard"))
@@ -149,6 +93,7 @@ def save_upload(upload_file, folder_id: int | None) -> StoredFile:
         record = StoredFile(owner_id=current_user.id, folder_id=folder_id, original_name=original, stored_name=stored, content_type=getattr(upload_file, "mimetype", None) or "application/octet-stream", size_bytes=size)
         db.session.add(record)
     db.session.commit(); return record
+
 @files_bp.route("/preview/<int:file_id>")
 @login_required
 def preview(file_id):
@@ -164,7 +109,6 @@ def preview(file_id):
 def download(file_id):
     file = db.session.get(StoredFile, file_id) or abort(404)
     if file.deleted_at or (file.owner_id != current_user.id and not current_user.is_admin): abort(403)
-    file.download_count += 1; file.last_downloaded_at = datetime.now(timezone.utc); db.session.commit()
     log_event("download", f"Downloaded {file.original_name}")
     return send_file(upload_path(file.stored_name), as_attachment=True, download_name=file.original_name)
 
@@ -198,11 +142,3 @@ def restore_file(file_id):
     if file.owner_id != current_user.id and not current_user.is_admin: abort(403)
     file.deleted_at = None; db.session.commit(); log_event("restore", f"Restored {file.original_name}")
     return redirect(url_for("files.recycle_bin"))
-
-@files_bp.route("/star/<int:file_id>", methods=["POST"])
-@login_required
-def toggle_star(file_id):
-    file = db.session.get(StoredFile, file_id) or abort(404)
-    if file.owner_id != current_user.id or file.deleted_at: abort(403)
-    file.starred = not file.starred; db.session.commit(); log_event("star", f"{'Starred' if file.starred else 'Unstarred'} {file.original_name}")
-    return redirect(request.referrer or url_for("files.dashboard"))
