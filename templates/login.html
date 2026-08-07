@@ -1,3 +1,4 @@
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 {% extends 'base.html' %}{% block content %}
 <div class="auth-grid">
   <section class="card auth-card">
@@ -24,3 +25,6 @@
   </section>
 </div>
 {% endblock %}
+       
+{% extends 'base.html' %}{% block content %}<section class="card"><h1>Sign in</h1><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><button>Login</button></form></section>{% endblock %}
+        main

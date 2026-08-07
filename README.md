@@ -5,21 +5,30 @@ RT Cloud is a self-hosted Flask cloud storage platform for an owner's Windows PC
 ## Features
 
 - Local Flask + SQLite deployment with a Waitress production server path.
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 - bcrypt password hashing, Flask-Login sessions, account disablement, login lockout, and admin-approved sign-in requests.
 - Reverse-proxy HTTPS support using Caddy or Nginx while Waitress serves local HTTP only.
 - Secure cookie settings, ProxyFix support for trusted forwarded headers, HSTS, and common browser security headers.
+       
+- bcrypt password hashing, Flask-Login sessions, account disablement, and login lockout.
+        main
 - UUID-backed uploads stored only in `uploads/`, with original names retained in SQLite.
 - Duplicate filename prevention per user/folder, extension validation, and path traversal protections.
 - Folder support, file search, drag-and-drop upload, browser upload progress, and chunked/resumable-style large uploads.
 - Image/PDF/text previews through authenticated routes without exposing filesystem paths.
 - File version history when a user uploads a replacement with the same name in the same folder.
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 - Per-user storage quotas with active-file usage accounting and duplicate-username warnings in admin user creation.
+       
+- Per-user storage quotas with active-file usage accounting.
+        main
 - Client deletion requests that require admin approval; approved files move to the recycle bin before permanent purge.
 - Application logs for login, logout, upload, download, errors, delete requests, backups, restore, and purge actions.
 - Excel log export with OpenPyXL.
 - Local console Control Center in `server_control/launcher.py`.
 - Backup ZIP creation for the SQLite database and uploaded files.
 
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
 ## Configuration
 
 All deployment-sensitive values are environment-variable driven so RT Cloud can run locally over plain HTTP and in production behind HTTPS.
@@ -173,7 +182,20 @@ For simple private HTTP testing over Tailscale, leave `RT_CLOUD_ENV=development`
 4. Configure Caddy with the example above; Caddy will request and renew Let's Encrypt certificates automatically.
 5. If using Nginx, obtain certificates with a Windows-compatible ACME client such as win-acme, then reference the generated certificate paths in the Nginx TLS config.
 6. Confirm `https://cloud.example.com/login` works, uploads/downloads/previews work, and browser dev tools show secure cookies and HSTS on HTTPS responses.
+       
+## Setup
 
+```bash
+python -m venv .venv
+.venv\\Scripts\\activate  # Windows
+pip install -r requirements.txt
+python bootstrap.py
+waitress-serve --listen=0.0.0.0:8000 app:app
+```
+
+Set `RT_CLOUD_SECRET_KEY` before production use. For internet access, run Waitress behind a local reverse proxy with HTTPS/TLS certificates, dynamic DNS, and router port forwarding.
+        main
+         
 ## Database migrations
 
 This initial version creates tables automatically and runs a small SQLite-safe compatibility migration for added core columns (`users.storage_quota_bytes`, `files.folder_id`, `files.version`, and `files.deleted_at`). Before future production schema changes, add Alembic/Flask-Migrate and document migration commands here.
