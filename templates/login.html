@@ -1,1 +1,30 @@
+        codex/build-self-hosted-cloud-storage-platform-48o8ym
+{% extends 'base.html' %}{% block content %}
+<div class="auth-grid">
+  <section class="card auth-card">
+    <p class="eyebrow">Welcome back</p>
+    <h1>Sign in to RT Cloud</h1>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username<input name="username" placeholder="rudra" required></label>
+      <label>Password<input name="password" type="password" placeholder="Password" required></label>
+      <button>Login</button>
+    </form>
+  </section>
+  <section class="card auth-card accent-card">
+    <p class="eyebrow">Need access?</p>
+    <h2>Request sign in</h2>
+    <p class="muted">Your request is stored locally and only an RT Cloud admin can approve it.</p>
+    <form method="post" action="{{ url_for('auth.request_sign_in') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Requested username<input name="username" minlength="3" required></label>
+      <label>Password<input name="password" type="password" minlength="8" required></label>
+      <label>Reason / note<textarea name="note" rows="3" placeholder="Who are you and why do you need access?"></textarea></label>
+      <button>Submit request</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+       
 {% extends 'base.html' %}{% block content %}<section class="card"><h1>Sign in</h1><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><button>Login</button></form></section>{% endblock %}
+        main
